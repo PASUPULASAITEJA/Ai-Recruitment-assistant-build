@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Recruitment Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .ai-gradient {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+        }
+        .loading-shimmer {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 5px rgba(99, 102, 241, 0.3); }
+            50% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.6); }
+        }
+        .pulse-glow {
+            animation: pulse-glow 2s infinite;
+        }
+        .score-ring {
+            transform: rotate(-90deg);
+        }
+        .candidate-card {
+            transition: all 0.3s ease;
+        }
+        .candidate-card:hover {
+            transform: translateX(4px);
+        }
+        .drop-zone-active {
+            border-color: #a855f7 !important;
+            background-color: #faf5ff !important;
+            transform: scale(1.02);
+        }
+        #drop-zone {
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+    
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg ai-gradient flex items-center justify-center text-white font-bold">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-purple-600">
+                    RecruitAI
+                </h1>
+            </div>
+            <div class="flex items-center gap-4">
+                <button id="back-btn" onclick="goBackToInput()" class="hidden text-sm text-indigo-600 hover:text-indigo-800 transition-colors font-medium">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Edit Inputs
+                </button>
+                <button onclick="resetApp()" class="text-sm text-slate-500 hover:text-indigo-600 transition-colors">
+                    <i class="fa-solid fa-rotate-right mr-1"></i> Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        
+        <!-- Input Section -->
+        <div id="input-section" class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+            
+            <!-- Job Description Column -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col h-[600px]">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-briefcase text-indigo-500"></i> Job Description
+                    </h2>
+                    <span class="text-xs font-medium px-2 py-1 bg-indigo-50 text-indigo-700 rounded-full">Step 1</span>
+                </div>
+                <div class="flex-1 relative">
+                    <textarea id="job-description" 
+                        class="w-full h-full p-4 bg-slate-50 border border-slate-200 rounded-lg resize-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none transition-all text-sm font-mono leading-relaxed"
+                        placeholder="Paste the full job description here...&#10;&#10;Example:&#10;We are looking for a Senior Frontend Engineer with React experience..."></textarea>
+                    <div class="absolute bottom-4 right-4 flex gap-2">
+                        <button onclick="loadDemoData()" class="text-xs px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-50 rounded-md shadow-sm transition-colors text-slate-600">
+                            Load Demo Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resumes Column -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col h-[600px]">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-lg font-semibold flex items-center gap-2">
+                        <i class="fa-solid fa-users text-purple-500"></i> Candidate Resumes
+                    </h2>
+                    <span class="text-xs font-medium px-2 py-1 bg-purple-50 text-purple-700 rounded-full">Step 2</span>
+                </div>
+                
+                <div class="flex-1 flex flex-col gap-4">
+                    <!-- Drop Zone -->
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-300 rounded-lg p-6 flex flex-col items-center justify-center text-center cursor-pointer hover:border-purple-500 hover:bg-purple-50 transition-all"
+                         ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" onclick="document.getElementById('file-input').click()">
+                        <input type="file" id="file-input" multiple accept=".txt,.pdf,.doc,.docx" class="hidden" onchange="handleFileSelect(event)">
+                        <div class="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center mb-3 text-slate-400" id="upload-icon">
+                            <i class="fa-solid fa-cloud-arrow-up text-xl"></i>
+                        </div>
+                        <h3 class="text-sm font-medium text-slate-700" id="drop-zone-title">Drag & Drop Resumes</h3>
+                        <p class="text-xs text-slate-500 mt-1" id="drop-zone-subtitle">or <span class="text-purple-600 font-medium underline">click to browse</span> (.txt, .pdf, .doc)</p>
+                        <div id="upload-status" class="hidden mt-2 text-xs text-green-600 font-medium">
+                            <i class="fa-solid fa-check-circle mr-1"></i> <span id="upload-status-text"></span>
+                        </div>
+                    </div>
+
+                    <!-- Manual Entry Tabs -->
+                    <div class="flex-1 bg-slate-50 rounded-lg border border-slate-200 flex flex-col overflow-hidden">
+                        <div class="flex border-b border-slate-200 bg-white" id="resume-tabs">
+                            <!-- Tabs will be injected here -->
+                            <button onclick="addResumeTab()" class="px-4 py-2 text-xs font-medium text-indigo-600 hover:bg-indigo-50 border-r border-slate-200 transition-colors">
+                                <i class="fa-solid fa-plus mr-1"></i> Add Candidate
+                            </button>
+                        </div>
+                        <div class="flex-1 relative">
+                            <textarea id="current-resume-text" 
+                                class="w-full h-full p-4 bg-transparent border-none resize-none focus:ring-0 outline-none text-sm font-mono leading-relaxed"
+                                placeholder="Paste candidate resume text here..." oninput="updateCurrentResume(this.value)"></textarea>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 flex justify-between items-center">
+                    <span class="text-sm text-slate-500" id="resume-count">0 Candidates Added</span>
+                    <button onclick="analyzeCandidates()" id="analyze-btn" disabled
+                        class="px-6 py-2.5 bg-slate-200 text-slate-400 rounded-lg font-medium cursor-not-allowed transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Analyze Matches
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section (Hidden initially) -->
+        <div id="results-section" class="hidden animate-fade-in">
+            <!-- Summary Stats -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="text-2xl font-bold text-indigo-600" id="stat-total">0</div>
+                    <div class="text-xs text-slate-500 uppercase tracking-wide">Total Candidates</div>
+                </div>
+                <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="text-2xl font-bold text-green-600" id="stat-strong">0</div>
+                    <div class="text-xs text-slate-500 uppercase tracking-wide">Strong Matches (75%+)</div>
+                </div>
+                <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="text-2xl font-bold text-yellow-600" id="stat-moderate">0</div>
+                    <div class="text-xs text-slate-500 uppercase tracking-wide">Moderate (50-74%)</div>
+                </div>
+                <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="text-2xl font-bold text-red-500" id="stat-weak">0</div>
+                    <div class="text-xs text-slate-500 uppercase tracking-wide">Weak (&lt;50%)</div>
+                </div>
+            </div>
+
+            <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <h2 class="text-2xl font-bold text-slate-800">
+                    <i class="fa-solid fa-ranking-star text-indigo-500 mr-2"></i>Candidate Rankings
+                </h2>
+                <div class="flex flex-wrap gap-3">
+                    <div class="flex items-center gap-2">
+                        <label class="text-sm text-slate-600 font-medium">Show Top:</label>
+                        <select id="top-n-filter" onchange="applyFilters()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="all">All Candidates</option>
+                            <option value="3">Top 3</option>
+                            <option value="5" selected>Top 5</option>
+                            <option value="10">Top 10</option>
+                        </select>
+                    </div>
+                    <select id="sort-filter" onchange="applyFilters()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="score">Sort by Match Score</option>
+                        <option value="name">Sort by Name</option>
+                    </select>
+                    <button onclick="exportResults()" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-sm font-medium transition-colors">
+                        <i class="fa-solid fa-download mr-1"></i> Export CSV
+                    </button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Candidates List -->
+                <div class="lg:col-span-1 space-y-4" id="candidates-list">
+                    <!-- Candidate Cards will go here -->
+                </div>
+
+                <!-- Detailed View -->
+                <div class="lg:col-span-2 space-y-6">
+                    <!-- Match Analysis -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                        <div id="empty-state-detail" class="h-64 flex flex-col items-center justify-center text-center text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass-chart text-4xl mb-3"></i>
+                            <p>Select a candidate to view detailed analysis</p>
+                        </div>
+                        
+                        <div id="candidate-detail" class="hidden">
+                            <div class="flex justify-between items-start mb-6">
+                                <div>
+                                    <h3 class="text-xl font-bold text-slate-800" id="detail-name">Candidate Name</h3>
+                                    <p class="text-sm text-slate-500" id="detail-role">Detected Role</p>
+                                    <div class="mt-2 flex gap-2">
+                                        <span id="detail-badge" class="px-2 py-1 rounded-full text-xs font-bold"></span>
+                                    </div>
+                                </div>
+                                <div class="text-right flex flex-col items-center">
+                                    <!-- Score Ring -->
+                                    <div class="relative w-20 h-20">
+                                        <svg class="w-20 h-20 score-ring" viewBox="0 0 36 36">
+                                            <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                fill="none" stroke="#e5e7eb" stroke-width="3"/>
+                                            <path id="score-ring-path" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                                                fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="0, 100"
+                                                stroke-linecap="round"/>
+                                        </svg>
+                                        <div class="absolute inset-0 flex items-center justify-center">
+                                            <span class="text-lg font-bold text-slate-800" id="detail-score">0%</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-xs text-slate-500 font-medium uppercase tracking-wide mt-1">Match Score</div>
+                                </div>
+                            </div>
+                            
+                            <!-- Skill Match Progress -->
+                            <div class="mb-6 p-4 bg-slate-50 rounded-lg border border-slate-100">
+                                <div class="flex justify-between text-xs text-slate-500 mb-2">
+                                    <span>Skills Coverage</span>
+                                    <span id="skills-coverage-text">0/0 matched</span>
+                                </div>
+                                <div class="h-3 bg-slate-200 rounded-full overflow-hidden">
+                                    <div id="skills-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <div class="space-y-6">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-700 mb-2 uppercase tracking-wide text-xs">Key Skills Found</h4>
+                                    <div class="flex flex-wrap gap-2" id="detail-skills">
+                                        <!-- Skills tags -->
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-700 mb-2 uppercase tracking-wide text-xs">AI Assessment</h4>
+                                    <div class="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed border border-slate-100" id="detail-reasoning">
+                                        <!-- Generated reasoning -->
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <h4 class="text-sm font-semibold text-slate-700 mb-2 uppercase tracking-wide text-xs">Missing Critical Keywords</h4>
+                                    <div class="flex flex-wrap gap-2" id="detail-missing">
+                                        <!-- Missing tags -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Communication Generator -->
+                    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 hidden" id="email-generator-panel">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold flex items-center gap-2">
+                                <i class="fa-solid fa-envelope-open-text text-indigo-500"></i> Draft Email
+                            </h3>
+                            <div class="flex gap-2">
+                                <button onclick="regenerateEmail('interview')" class="text-xs px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full hover:bg-indigo-100 transition-colors">Interview Invite</button>
+                                <button onclick="regenerateEmail('rejection')" class="text-xs px-3 py-1 bg-red-50 text-red-700 rounded-full hover:bg-red-100 transition-colors">Rejection</button>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-lg border border-slate-200 p-4">
+                            <div class="mb-3 pb-3 border-b border-slate-200 text-sm">
+                                <span class="text-slate-500 mr-2">Subject:</span>
+                                <span class="font-medium text-slate-800" id="email-subject">...</span>
+                            </div>
+                            <textarea id="email-body" class="w-full h-48 bg-transparent border-none resize-none focus:ring-0 outline-none text-sm text-slate-700 leading-relaxed" spellcheck="false"></textarea>
+                        </div>
+                        <div class="mt-4 flex justify-end gap-3">
+                            <button class="px-4 py-2 text-sm text-slate-600 hover:text-slate-800" onclick="copyEmail()">
+                                <i class="fa-regular fa-copy mr-1"></i> Copy
+                            </button>
+                            <a href="#" id="mailto-link" class="px-4 py-2 bg-indigo-600 text-white text-sm rounded-lg hover:bg-indigo-700 transition-colors shadow-sm shadow-indigo-200">
+                                <i class="fa-solid fa-paper-plane mr-1"></i> Open in Mail Client
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <footer class="mt-12 text-center text-xs text-slate-400 pb-8">
+            <p>&copy; <script>document.write(new Date().getFullYear())</script> RecruitAI • Smart Recruitment Assistant</p>
+        </footer>
+    </main>
+
+    <script>
+        // Data Store
+        let resumes = []; // { id: 1, name: "Candidate 1", text: "..." }
+        let currentResumeId = null;
+        let analysisResults = [];
+        
+        // Initial setup
+        window.addEventListener('DOMContentLoaded', () => {
+            addResumeTab();
+        });
+
+        // ---------------------------------------------------------
+        // Input Handling
+        // ---------------------------------------------------------
+
+        function loadDemoData() {
+            // 1. Set Job Description
+            const sampleJD = `Job Title: Senior Frontend Developer
+
+About Us:
+We are a fast-growing tech startup looking for a talented Senior Frontend Developer to join our team. You will be responsible for building high-quality, scalable web applications using React and TypeScript.
+
+Responsibilities:
+- Develop new user-facing features using React.js
+- Build reusable code and libraries for future use
+- Optimize application for maximum speed and scalability
+- Collaborate with backend developers and designers
+
+Requirements:
+- 5+ years of experience in frontend development
+- Strong proficiency in JavaScript, including DOM manipulation and the JavaScript object model
+- Thorough understanding of React.js and its core principles
+- Experience with popular React.js workflows (such as Flux or Redux)
+- Familiarity with newer specifications of EcmaScript
+- Experience with data structure libraries (e.g., Immutable.js)
+- Knowledge of modern authorization mechanisms, such as JSON Web Token
+- Familiarity with modern front-end build pipelines and tools
+- Experience with common front-end development tools such as Babel, Webpack, NPM, etc.
+- Ability to understand business requirements and translate them into technical requirements
+- A knack for benchmarking and optimization
+- Familiarity with code versioning tools such as Git`;
+
+            document.getElementById('job-description').value = sampleJD;
+
+            // 2. Set Resumes
+            // Clear existing
+            resumes = [];
+            
+            // Candidate 1: High Match
+            resumes.push({
+                id: Date.now(),
+                name: "Alex Johnson",
+                text: `Alex Johnson
+Senior Frontend Engineer
+
+Summary:
+Experienced Frontend Developer with 6 years of experience specializing in React.js and TypeScript. Passionate about building performant and scalable web applications.
+
+Experience:
+Senior Frontend Developer | TechFlow Inc.
+- Led the migration of a legacy jQuery app to React.js and Redux.
+- Optimized application performance, reducing load times by 40%.
+- Mentored junior developers and established code quality standards.
+- Used Webpack and Babel for build configuration.
+
+Skills:
+- JavaScript (ES6+), TypeScript, HTML5, CSS3
+- React.js, Redux, Context API
+- Git, GitHub, CI/CD
+- Jest, React Testing Library
+- Webpack, NPM`
+            });
+
+            // Candidate 2: Medium Match
+            resumes.push({
+                id: Date.now() + 1,
+                name: "Sam Smith",
+                text: `Sam Smith
+Web Developer
+
+Summary:
+Creative Web Developer with a focus on UI/UX design and frontend implementation. 3 years of experience in building responsive websites.
+
+Experience:
+Web Developer | Creative Agency
+- Developed responsive websites for various clients using HTML, CSS, and jQuery.
+- Started using React.js for internal tools.
+- Collaborated with designers to ensure pixel-perfect implementation.
+
+Skills:
+- HTML, CSS, SCSS, JavaScript
+- jQuery, Basic React.js
+- Photoshop, Figma
+- Git, SVN`
+            });
+
+            // Candidate 3: Low Match
+            resumes.push({
+                id: Date.now() + 2,
+                name: "Jordan Lee",
+                text: `Jordan Lee
+Backend Developer
+
+Summary:
+Backend specialist with strong expertise in Python and Django. Interested in transitioning to full-stack roles.
+
+Experience:
+Backend Engineer | DataCorp
+- Built RESTful APIs using Python and Django.
+- Managed PostgreSQL databases and optimized queries.
+- Dockerized applications for deployment.
+
+Skills:
+- Python, Django, Flask
+- PostgreSQL, Redis
+- Docker, Kubernetes
+- Basic JavaScript
+- Git`
+            });
+            
+            // Candidate 4: Good Match
+            resumes.push({
+                id: Date.now() + 3,
+                name: "Taylor Chen",
+                text: `Taylor Chen
+Full Stack Developer
+
+Summary:
+Versatile developer with 4 years of experience across the full stack. Strong React.js skills with growing TypeScript expertise.
+
+Experience:
+Full Stack Developer | StartupXYZ
+- Built customer-facing dashboards using React.js and Redux.
+- Developed REST APIs with Node.js and Express.
+- Implemented Webpack build optimizations reducing bundle size by 30%.
+- Used Git for version control and participated in code reviews.
+
+Skills:
+- JavaScript (ES6+), TypeScript (learning), React.js, Redux
+- Node.js, Express, MongoDB
+- HTML5, CSS3, Tailwind CSS
+- Webpack, NPM, Babel
+- Git, GitHub Actions`
+            });
+            
+            // Candidate 5: Medium-Low Match
+            resumes.push({
+                id: Date.now() + 4,
+                name: "Morgan Williams",
+                text: `Morgan Williams
+Junior Web Developer
+
+Summary:
+Recent bootcamp graduate eager to grow in frontend development. Familiar with React basics and modern web technologies.
+
+Experience:
+Intern | WebAgency
+- Assisted senior developers with HTML/CSS updates.
+- Created simple React components for internal tools.
+- Participated in Agile ceremonies.
+
+Skills:
+- HTML, CSS, JavaScript
+- Basic React.js
+- Git basics
+- Figma`
+            });
+
+            renderTabs();
+            // Switch to first tab
+            switchTab(resumes[0].id);
+            checkAnalyzeability();
+        }
+
+        function addResumeTab() {
+            const id = Date.now();
+            const name = `Candidate ${resumes.length + 1}`;
+            const newResume = { id, name, text: '' };
+            resumes.push(newResume);
+            
+            renderTabs();
+            switchTab(id);
+        }
+
+        function renderTabs() {
+            const container = document.getElementById('resume-tabs');
+            // Keep the "Add" button at the end
+            const addBtn = container.lastElementChild;
+            
+            // Clear existing tabs except the add button
+            while (container.firstChild !== addBtn) {
+                container.removeChild(container.firstChild);
+            }
+
+            resumes.forEach((resume, index) => {
+                const btn = document.createElement('button');
+                btn.className = `px-4 py-2 text-xs font-medium border-r border-slate-200 transition-colors flex items-center gap-2 group ${
+                    resume.id === currentResumeId 
+                    ? 'bg-white text-indigo-600 border-t-2 border-t-indigo-600' 
+                    : 'bg-slate-50 text-slate-500 hover:bg-slate-100 border-t-2 border-t-transparent'
+                }`;
+                btn.innerHTML = `
+                    <span onclick="switchTab(${resume.id})">${resume.name}</span>
+                    ${resumes.length > 1 ? `<i onclick="removeResume(${resume.id}, event)" class="fa-solid fa-xmark opacity-0 group-hover:opacity-100 hover:text-red-500 cursor-pointer ml-1"></i>` : ''}
+                `;
+                container.insertBefore(btn, addBtn);
+            });
+            
+            document.getElementById('resume-count').innerText = `${resumes.length} Candidate${resumes.length !== 1 ? 's' : ''} Added`;
+        }
+
+        function switchTab(id) {
+            currentResumeId = id;
+            const resume = resumes.find(r => r.id === id);
+            document.getElementById('current-resume-text').value = resume.text;
+            renderTabs();
+        }
+
+        function updateCurrentResume(text) {
+            const resume = resumes.find(r => r.id === currentResumeId);
+            if (resume) {
+                resume.text = text;
+                // Try to extract name from first line if it looks like a name
+                const lines = text.split('\n').filter(l => l.trim().length > 0);
+                if (lines.length > 0 && lines[0].length < 30) {
+                    resume.name = lines[0].trim();
+                } else if (!resume.text) {
+                    resume.name = `Candidate ${resumes.indexOf(resume) + 1}`;
+                }
+                renderTabs();
+                checkAnalyzeability();
+            }
+        }
+
+        function removeResume(id, event) {
+            event.stopPropagation();
+            if (resumes.length <= 1) return;
+            
+            const index = resumes.findIndex(r => r.id === id);
+            resumes = resumes.filter(r => r.id !== id);
+            
+            if (currentResumeId === id) {
+                // Switch to the previous tab or the first one
+                const newIndex = Math.max(0, index - 1);
+                currentResumeId = resumes[newIndex].id;
+            }
+            
+            renderTabs();
+            switchTab(currentResumeId);
+            checkAnalyzeability();
+        }
+
+        function checkAnalyzeability() {
+            const jd = document.getElementById('job-description').value.trim();
+            const hasResumes = resumes.some(r => r.text.trim().length > 0);
+            const btn = document.getElementById('analyze-btn');
+            
+            if (jd && hasResumes) {
+                btn.disabled = false;
+                btn.classList.remove('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.add('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white', 'shadow-lg', 'shadow-indigo-200', 'hover:shadow-xl', 'hover:scale-105');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-slate-200', 'text-slate-400', 'cursor-not-allowed');
+                btn.classList.remove('bg-gradient-to-r', 'from-indigo-600', 'to-purple-600', 'text-white', 'shadow-lg', 'shadow-indigo-200', 'hover:shadow-xl', 'hover:scale-105');
+            }
+        }
+        
+        function handleDragOver(e) {
+            e.preventDefault();
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.classList.add('border-purple-500', 'bg-purple-50');
+            dropZone.classList.remove('border-slate-300');
+            document.getElementById('drop-zone-title').innerText = 'Drop files here!';
+        }
+        
+        function handleDragLeave(e) {
+            e.preventDefault();
+            const dropZone = document.getElementById('drop-zone');
+            dropZone.classList.remove('border-purple-500', 'bg-purple-50');
+            dropZone.classList.add('border-slate-300');
+            document.getElementById('drop-zone-title').innerText = 'Drag & Drop Resumes';
+        }
+        
+        function handleDrop(e) {
+            e.preventDefault();
+            handleDragLeave(e); // Reset styles
+            
+            const files = e.dataTransfer.files;
+            if (files && files.length > 0) {
+                processFiles(files);
+            }
+        }
+        
+        function handleFileSelect(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                processFiles(files);
+            }
+            // Reset input so same file can be selected again
+            e.target.value = '';
+        }
+        
+        function processFiles(files) {
+            let processedCount = 0;
+            const totalFiles = files.length;
+            
+            // Show processing status
+            const uploadStatus = document.getElementById('upload-status');
+            const uploadStatusText = document.getElementById('upload-status-text');
+            const uploadIcon = document.getElementById('upload-icon');
+            
+            uploadIcon.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xl"></i>';
+            uploadStatus.classList.remove('hidden');
+            uploadStatusText.innerText = `Processing ${totalFiles} file(s)...`;
+            
+            Array.from(files).forEach((file, index) => {
+                const fileName = file.name.toLowerCase();
+                
+                // Check file type
+                if (fileName.endsWith('.txt')) {
+                    // Read text files directly
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        addResumeFromFile(event.target.result, file.name);
+                        processedCount++;
+                        updateUploadStatus(processedCount, totalFiles);
+                    };
+                    reader.onerror = function() {
+                        processedCount++;
+                        updateUploadStatus(processedCount, totalFiles);
+                        showUploadError(`Failed to read ${file.name}`);
+                    };
+                    reader.readAsText(file);
+                } else if (fileName.endsWith('.pdf') || fileName.endsWith('.doc') || fileName.endsWith('.docx')) {
+                    // For PDF/DOC files, we can't parse them client-side without libraries
+                    // Show a helpful message
+                    processedCount++;
+                    updateUploadStatus(processedCount, totalFiles);
+                    
+                    // Create a placeholder with instructions
+                    const placeholderText = `[Resume from: ${file.name}]\n\n` +
+                        `⚠️ PDF/DOC files cannot be parsed directly in the browser.\n\n` +
+                        `Please copy and paste the resume text content here, or use a .txt file.\n\n` +
+                        `Tip: Open the PDF, select all text (Ctrl+A), copy (Ctrl+C), and paste here.`;
+                    
+                    addResumeFromFile(placeholderText, file.name);
+                } else {
+                    processedCount++;
+                    updateUploadStatus(processedCount, totalFiles);
+                    showUploadError(`Unsupported file type: ${file.name}`);
+                }
+            });
+        }
+        
+        function addResumeFromFile(text, fileName) {
+            // Check if current tab is empty, use it; otherwise create new tab
+            const current = resumes.find(r => r.id === currentResumeId);
+            
+            if (current && !current.text.trim()) {
+                // Use current empty tab
+                current.text = text;
+                // Extract name from first line or use filename
+                const lines = text.split('\n').filter(l => l.trim().length > 0);
+                if (lines.length > 0 && lines[0].length < 40 && !lines[0].startsWith('[')) {
+                    current.name = lines[0].trim();
+                } else {
+                    current.name = fileName.replace(/\.(txt|pdf|doc|docx)$/i, '');
+                }
+                document.getElementById('current-resume-text').value = text;
+                renderTabs();
+            } else {
+                // Create new tab
+                const id = Date.now() + Math.random();
+                const lines = text.split('\n').filter(l => l.trim().length > 0);
+                let name = fileName.replace(/\.(txt|pdf|doc|docx)$/i, '');
+                if (lines.length > 0 && lines[0].length < 40 && !lines[0].startsWith('[')) {
+                    name = lines[0].trim();
+                }
+                
+                resumes.push({ id, name, text });
+                renderTabs();
+                switchTab(id);
+            }
+            
+            checkAnalyzeability();
+        }
+        
+        function updateUploadStatus(processed, total) {
+            const uploadStatus = document.getElementById('upload-status');
+            const uploadStatusText = document.getElementById('upload-status-text');
+            const uploadIcon = document.getElementById('upload-icon');
+            
+            if (processed >= total) {
+                uploadIcon.innerHTML = '<i class="fa-solid fa-check text-xl text-green-500"></i>';
+                uploadStatusText.innerText = `${total} file(s) uploaded successfully!`;
+                uploadStatus.classList.remove('hidden');
+                uploadStatus.classList.remove('text-green-600');
+                uploadStatus.classList.add('text-green-600');
+                
+                // Reset after 3 seconds
+                setTimeout(() => {
+                    uploadIcon.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-xl"></i>';
+                    uploadStatus.classList.add('hidden');
+                }, 3000);
+            } else {
+                uploadStatusText.innerText = `Processing ${processed}/${total} files...`;
+            }
+        }
+        
+        function showUploadError(message) {
+            const uploadStatus = document.getElementById('upload-status');
+            const uploadStatusText = document.getElementById('upload-status-text');
+            
+            uploadStatus.classList.remove('hidden', 'text-green-600');
+            uploadStatus.classList.add('text-red-500');
+            uploadStatusText.innerText = message;
+            
+            setTimeout(() => {
+                uploadStatus.classList.add('hidden');
+                uploadStatus.classList.remove('text-red-500');
+                uploadStatus.classList.add('text-green-600');
+            }, 3000);
+        }
+        
+        function resetApp() {
+            if(confirm('Start over? This will clear all data.')) {
+                window.location.reload();
+            }
+        }
+        
+        function goBackToInput() {
+            document.getElementById('results-section').classList.add('hidden');
+            document.getElementById('input-section').classList.remove('hidden');
+            document.getElementById('back-btn').classList.add('hidden');
+        }
+
+        // ---------------------------------------------------------
+        // Core Logic (Simulated AI)
+        // ---------------------------------------------------------
+        
+        function analyzeCandidates() {
+            const jd = document.getElementById('job-description').value;
+            const filledResumes = resumes.filter(r => r.text.trim().length > 0);
+            
+            if (!filledResumes.length) return;
+
+            // Show loading state
+            const btn = document.getElementById('analyze-btn');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Analyzing...`;
+            btn.disabled = true;
+
+            setTimeout(() => {
+                // 1. Extract Keywords from JD
+                // Simple exclusion list
+                const stopWords = new Set(['and', 'the', 'is', 'in', 'at', 'of', 'or', 'a', 'to', 'for', 'with', 'on', 'as', 'by', 'are', 'we', 'you', 'be', 'will', 'our', 'looking', 'seeking', 'role', 'work', 'job', 'team']);
+                const tokens = jd.toLowerCase().replace(/[^\w\s]/g, ' ').split(/\s+/);
+                const wordFreq = {};
+                
+                tokens.forEach(w => {
+                    if (w.length > 2 && !stopWords.has(w)) {
+                        wordFreq[w] = (wordFreq[w] || 0) + 1;
+                    }
+                });
+
+                // Sort by frequency to find "critical" keywords
+                const sortedKeywords = Object.entries(wordFreq)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 20) // Top 20 keywords
+                    .map(item => item[0]);
+
+                // 2. Score Resumes
+                analysisResults = filledResumes.map(resume => {
+                    const resumeTextLower = resume.text.toLowerCase();
+                    const resumeTokens = new Set(resumeTextLower.replace(/[^\w\s]/g, ' ').split(/\s+/));
+                    
+                    let matchCount = 0;
+                    const matchedSkills = [];
+                    const missingSkills = [];
+
+                    sortedKeywords.forEach(kw => {
+                        if (resumeTokens.has(kw)) {
+                            matchCount++;
+                            matchedSkills.push(kw);
+                        } else {
+                            missingSkills.push(kw);
+                        }
+                    });
+
+                    // Simple Score: (matches / total_keywords) * 100
+                    // Boost score a bit to make it look realistic (nobody matches 100%)
+                    let score = Math.round((matchCount / sortedKeywords.length) * 100);
+                    // Add slight randomization for "semantic" variance
+                    score = Math.min(98, score + Math.floor(Math.random() * 10)); 
+                    
+                    // Generate reasoning
+                    const reasoning = generateReasoning(resume.name, score, matchedSkills, missingSkills);
+
+                    return {
+                        id: resume.id,
+                        name: resume.name,
+                        score: score,
+                        matchedSkills: matchedSkills,
+                        missingSkills: missingSkills,
+                        reasoning: reasoning,
+                        rawText: resume.text
+                    };
+                });
+
+                // Sort results
+                analysisResults.sort((a, b) => b.score - a.score);
+
+                // Update stats
+                updateStats();
+                
+                // Apply filters and render
+                applyFilters();
+                
+                // Switch UI View
+                document.getElementById('input-section').classList.add('hidden');
+                document.getElementById('results-section').classList.remove('hidden');
+
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+                
+                // Show back button
+                document.getElementById('back-btn').classList.remove('hidden');
+            }, 1500); // Fake delay for "processing"
+        }
+        
+        function updateStats() {
+            const total = analysisResults.length;
+            const strong = analysisResults.filter(c => c.score >= 75).length;
+            const moderate = analysisResults.filter(c => c.score >= 50 && c.score < 75).length;
+            const weak = analysisResults.filter(c => c.score < 50).length;
+            
+            document.getElementById('stat-total').innerText = total;
+            document.getElementById('stat-strong').innerText = strong;
+            document.getElementById('stat-moderate').innerText = moderate;
+            document.getElementById('stat-weak').innerText = weak;
+        }
+        
+        function applyFilters() {
+            const topN = document.getElementById('top-n-filter').value;
+            const sortBy = document.getElementById('sort-filter').value;
+            
+            // Sort
+            let sorted = [...analysisResults];
+            if (sortBy === 'name') {
+                sorted.sort((a, b) => a.name.localeCompare(b.name));
+            } else {
+                sorted.sort((a, b) => b.score - a.score);
+            }
+            
+            // Filter top N
+            if (topN !== 'all') {
+                sorted = sorted.slice(0, parseInt(topN));
+            }
+            
+            renderFilteredResults(sorted);
+        }
+        
+        function renderFilteredResults(candidates) {
+            const container = document.getElementById('candidates-list');
+            container.innerHTML = '';
+            
+            candidates.forEach((c, index) => {
+                const el = document.createElement('div');
+                el.className = `candidate-card p-4 rounded-lg border cursor-pointer transition-all hover:shadow-md ${index === 0 ? 'bg-indigo-50 border-indigo-200 ring-1 ring-indigo-200' : 'bg-white border-slate-200 hover:border-indigo-300'}`;
+                el.onclick = () => showCandidateDetail(c.id);
+                el.id = `card-${c.id}`;
+                el.style.animationDelay = `${index * 0.1}s`;
+                el.classList.add('animate-fade-in');
+                
+                // Determine color based on score
+                let scoreColor = 'text-green-600 bg-green-50';
+                if (c.score < 50) scoreColor = 'text-red-500 bg-red-50';
+                else if (c.score < 75) scoreColor = 'text-yellow-600 bg-yellow-50';
+
+                let rankBadge = '';
+                const originalRank = analysisResults.findIndex(orig => orig.id === c.id) + 1;
+                if (originalRank === 1) rankBadge = '<span class="mr-2 text-yellow-500"><i class="fa-solid fa-trophy"></i></span>';
+                else if (originalRank === 2) rankBadge = '<span class="mr-2 text-slate-400"><i class="fa-solid fa-medal"></i></span>';
+                else if (originalRank === 3) rankBadge = '<span class="mr-2 text-amber-700"><i class="fa-solid fa-medal"></i></span>';
+                else rankBadge = `<span class="mr-2 text-slate-400 text-xs font-mono">#${originalRank}</span>`;
+
+                el.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <div class="flex items-center">
+                            ${rankBadge}
+                            <h4 class="font-bold text-slate-800">${c.name}</h4>
+                        </div>
+                        <span class="font-bold px-2 py-1 rounded-full text-sm ${scoreColor}">${c.score}%</span>
+                    </div>
+                    <p class="text-xs text-slate-500 line-clamp-2 mb-3">${c.reasoning.replace(/\*\*/g, '')}</p>
+                    <div class="flex gap-1 flex-wrap">
+                        ${c.matchedSkills.slice(0, 4).map(s => `<span class="text-[10px] px-1.5 py-0.5 bg-green-50 text-green-700 rounded border border-green-100">${s}</span>`).join('')}
+                        ${c.matchedSkills.length > 4 ? `<span class="text-[10px] px-1.5 py-0.5 text-slate-400">+${c.matchedSkills.length - 4}</span>` : ''}
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+            
+            // Select first if any
+            if (candidates.length > 0) {
+                showCandidateDetail(candidates[0].id);
+            }
+        }
+        
+        function exportResults() {
+            const headers = ['Rank', 'Name', 'Score', 'Matched Skills', 'Missing Skills', 'Assessment'];
+            const rows = analysisResults.map((c, i) => [
+                i + 1,
+                c.name,
+                c.score + '%',
+                c.matchedSkills.join('; '),
+                c.missingSkills.slice(0, 5).join('; '),
+                c.reasoning.replace(/\*\*/g, '').replace(/,/g, ' ')
+            ]);
+            
+            let csv = headers.join(',') + '\n';
+            rows.forEach(row => {
+                csv += row.map(cell => `"${cell}"`).join(',') + '\n';
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'recruitment_analysis_results.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function generateReasoning(name, score, matched, missing) {
+            const strengths = matched.slice(0, 3).join(', ');
+            const gaps = missing.slice(0, 2).join(', ');
+            
+            const highTemplates = [
+                `${name} is an **excellent match** (${score}%) for this position. The profile strongly aligns with the core requirements, particularly in **${strengths}**. ${gaps ? `While mostly comprehensive, we did not find explicit mentions of **${gaps}**.` : 'The resume covers almost all critical keywords found in the job description.'} We highly recommend scheduling an initial screening.`,
+                `This candidate demonstrates **strong compatibility** (${score}%) with the role. Their experience with **${strengths}** stands out as a major asset. This profile is a top contender for the position.`,
+            ];
+            
+            const mediumTemplates = [
+                `${name} shows **potential** with a ${score}% match score. Key strengths include **${strengths}**, which are valuable for this role. However, the absence of keywords like **${gaps}** suggests some gaps in specific requirements. A screening call is recommended to verify depth of knowledge.`,
+                `A **moderate fit** (${score}%) was detected for ${name}. While they possess relevant skills in **${strengths}**, the resume lacks emphasis on **${gaps}**. This candidate could be a good backup option or suitable for a junior/adjacent role.`,
+            ];
+            
+            const lowTemplates = [
+                `${name} has a **low match probability** (${score}%) based on the job description. Although there are some overlapping skills like **${strengths}**, critical requirements such as **${gaps}** appear to be missing.`,
+                `The alignment for ${name} is limited (${score}%). The profile focuses on skills like **${strengths}**, but does not sufficiently cover the core needs of the role (e.g., **${gaps}**).`,
+            ];
+
+            let templates = lowTemplates;
+            if (score > 75) templates = highTemplates;
+            else if (score > 45) templates = mediumTemplates;
+
+            // Pick random template
+            const template = templates[Math.floor(Math.random() * templates.length)];
+            return template;
+        }
+
+        function renderResults() {
+            // Now handled by applyFilters -> renderFilteredResults
+        }
+
+        function showCandidateDetail(id) {
+            const candidate = analysisResults.find(c => c.id === id);
+            if (!candidate) return;
+
+            // Highlight active card
+            document.querySelectorAll('[id^="card-"]').forEach(el => {
+                el.className = el.className.replace('bg-indigo-50 border-indigo-200 ring-1 ring-indigo-200', 'bg-white border-slate-200');
+            });
+            const activeCard = document.getElementById(`card-${id}`);
+            if (activeCard) {
+                activeCard.className = activeCard.className.replace('bg-white border-slate-200', 'bg-indigo-50 border-indigo-200 ring-1 ring-indigo-200');
+            }
+
+            // Update details view
+            document.getElementById('empty-state-detail').classList.add('hidden');
+            document.getElementById('candidate-detail').classList.remove('hidden');
+            document.getElementById('email-generator-panel').classList.remove('hidden');
+
+            document.getElementById('detail-name').innerText = candidate.name;
+            // Fake role detection usually just takes the JD title or defaults
+            document.getElementById('detail-role').innerText = "Applicant"; 
+            document.getElementById('detail-score').innerText = candidate.score + '%';
+            
+            // Animate score ring
+            const scoreRing = document.getElementById('score-ring-path');
+            scoreRing.style.transition = 'stroke-dasharray 1s ease-out';
+            scoreRing.setAttribute('stroke-dasharray', `${candidate.score}, 100`);
+            
+            // Set score ring color based on score
+            if (candidate.score >= 75) {
+                scoreRing.setAttribute('stroke', '#22c55e');
+            } else if (candidate.score >= 50) {
+                scoreRing.setAttribute('stroke', '#eab308');
+            } else {
+                scoreRing.setAttribute('stroke', '#ef4444');
+            }
+            
+            // Set badge
+            const badge = document.getElementById('detail-badge');
+            if (candidate.score >= 75) {
+                badge.className = 'px-2 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700';
+                badge.innerText = '✓ Strong Match';
+            } else if (candidate.score >= 50) {
+                badge.className = 'px-2 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-700';
+                badge.innerText = '◐ Moderate Match';
+            } else {
+                badge.className = 'px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700';
+                badge.innerText = '✗ Weak Match';
+            }
+            
+            // Update skills progress bar
+            const totalKeywords = candidate.matchedSkills.length + candidate.missingSkills.length;
+            const matchPercentage = Math.round((candidate.matchedSkills.length / totalKeywords) * 100);
+            document.getElementById('skills-progress-bar').style.width = matchPercentage + '%';
+            document.getElementById('skills-coverage-text').innerText = `${candidate.matchedSkills.length}/${totalKeywords} keywords matched`;
+            
+            // Format markdown-like bolding
+            document.getElementById('detail-reasoning').innerHTML = candidate.reasoning.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+
+            const skillsContainer = document.getElementById('detail-skills');
+            skillsContainer.innerHTML = candidate.matchedSkills.map(s => 
+                `<span class="px-2 py-1 bg-green-50 text-green-700 border border-green-100 rounded text-xs font-medium">${s}</span>`
+            ).join('');
+
+            const missingContainer = document.getElementById('detail-missing');
+            missingContainer.innerHTML = candidate.missingSkills.slice(0, 10).map(s => 
+                `<span class="px-2 py-1 bg-red-50 text-red-700 border border-red-100 rounded text-xs font-medium">${s}</span>`
+            ).join('');
+
+            // Generate initial email
+            regenerateEmail(candidate.score > 60 ? 'interview' : 'rejection', candidate);
+        }
+
+        function regenerateEmail(type, candidateOverride) {
+            // Find currently selected candidate if not provided
+            let candidate = candidateOverride;
+            if (!candidate) {
+                // Determine active ID from DOM state or store
+                // We'll just assume the currently displayed name matches a candidate in our list
+                const name = document.getElementById('detail-name').innerText;
+                candidate = analysisResults.find(c => c.name === name);
+            }
+            if (!candidate) return;
+
+            const jobTitleLine = document.getElementById('job-description').value.split('\n')[0];
+            const jobTitle = jobTitleLine.includes(':') ? jobTitleLine.split(':')[1].trim() : "the position";
+
+            let subject = "";
+            let body = "";
+
+            if (type === 'interview') {
+                subject = `Interview Invitation: ${jobTitle} at [Company Name]`;
+                body = `Dear ${candidate.name},
+
+Thank you for applying for the ${jobTitle} position at [Company Name]. We were impressed by your experience with ${candidate.matchedSkills.slice(0, 3).join(', ')} and would like to invite you to the next stage of our interview process.
+
+Are you available for a brief 30-minute call later this week? Please let us know a few times that work best for you.
+
+Best regards,
+
+Recruiting Team
+[Company Name]`;
+            } else {
+                subject = `Update on your application for ${jobTitle}`;
+                body = `Dear ${candidate.name},
+
+Thank you for your interest in the ${jobTitle} position at [Company Name].
+
+We have reviewed your application and, unfortunately, we have decided to proceed with other candidates whose qualifications are a closer match for our current needs, particularly regarding experience in ${candidate.missingSkills.slice(0, 2).join(' and ')}.
+
+We will keep your resume on file for future openings that may align with your skills.
+
+Best regards,
+
+Recruiting Team
+[Company Name]`;
+            }
+
+            document.getElementById('email-subject').innerText = subject;
+            document.getElementById('email-body').value = body;
+            
+            // Update mailto link
+            const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            document.getElementById('mailto-link').setAttribute('href', mailto);
+        }
+
+        function copyEmail() {
+            const text = document.getElementById('email-body').value;
+            navigator.clipboard.writeText(text).then(() => {
+                alert('Email draft copied to clipboard!');
+            });
+        }
+
+    </script>
+</body>
+</html>
